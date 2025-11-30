@@ -1,0 +1,327 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://http-compliance.org/schemas/test-case.json",
+  "title": "HTTP Compliance Test Case",
+  "description": "Schema for HTTP compliance test cases derived from RFC requirements",
+  "type": "object",
+  "required": ["id", "rfc", "section", "requirement", "severity", "test"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Unique test identifier",
+      "pattern": "^rfc\\d+-section-[\\w.-]+-\\d+$",
+      "example": "rfc9110-section-9.3.2-1-HEAD-001"
+    },
+    "rfc": {
+      "type": "string",
+      "description": "RFC number",
+      "pattern": "^\\d+$",
+      "example": "9110"
+    },
+    "section": {
+      "type": "string",
+      "description": "RFC section identifier",
+      "pattern": "^section-[\\d.-]+$",
+      "example": "section-9.3.2-1"
+    },
+    "anchor": {
+      "type": "string",
+      "description": "Human-readable section anchor",
+      "example": "HEAD"
+    },
+    "requirement": {
+      "type": "string",
+      "description": "RFC 2119 requirement keyword",
+      "enum": ["MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", "OPTIONAL"]
+    },
+    "severity": {
+      "type": "string",
+      "description": "Test failure severity based on RFC 2119",
+      "enum": ["ERROR", "WARNING", "INFO"]
+    },
+    "description": {
+      "type": "string",
+      "description": "Human-readable test description"
+    },
+    "requirement_text": {
+      "type": "string",
+      "description": "Original requirement text from RFC"
+    },
+    "test": {
+      "type": "object",
+      "description": "Test definition",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "Type of test to perform",
+          "enum": ["http_request_response", "http_header", "http_method", "http_status", "http_uri", "http_content", "http_client_behavior", "http_redirect", "http_authentication"]
+        },
+        "target": {
+          "type": "string",
+          "description": "What component is being tested",
+          "enum": ["client", "server", "intermediary", "both"]
+        },
+        "scenario": {
+          "type": "object",
+          "description": "Test scenario definition"
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "http_request_response" } } },
+          "then": {
+            "properties": {
+              "scenario": {
+                "type": "object",
+                "required": ["request"],
+                "properties": {
+                  "request": {
+                    "type": "object",
+                    "required": ["method", "uri"],
+                    "properties": {
+                      "method": { "type": "string" },
+                      "uri": { "type": "string" },
+                      "headers": {
+                        "type": "object",
+                        "additionalProperties": { "type": "string" }
+                      },
+                      "body": { "type": "string" }
+                    }
+                  },
+                  "expected_response": {
+                    "type": "object",
+                    "properties": {
+                      "status_range": {
+                        "type": "array",
+                        "items": { "type": "integer" },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "headers": {
+                        "type": "object",
+                        "additionalProperties": { "type": "string" }
+                      },
+                      "body_constraints": {
+                        "type": "object",
+                        "properties": {
+                          "must_be_empty": { "type": "boolean" },
+                          "must_contain": { "type": "string" },
+                          "must_not_contain": { "type": "string" }
+                        }
+                      }
+                    }
+                  },
+                  "validation": {
+                    "type": "object",
+                    "properties": {
+                      "response_time_ms": { "type": "integer" },
+                      "connection_reuse": { "type": "boolean" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "http_header" } } },
+          "then": {
+            "properties": {
+              "scenario": {
+                "type": "object",
+                "required": ["header_name"],
+                "properties": {
+                  "header_name": { "type": "string" },
+                  "test_values": {
+                    "type": "array",
+                    "items": { "type": "string" }
+                  },
+                  "invalid_values": {
+                    "type": "array", 
+                    "items": { "type": "string" }
+                  },
+                  "validation_rules": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "rule": { "type": "string" },
+                        "expected_behavior": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "http_client_behavior" } } },
+          "then": {
+            "properties": {
+              "scenario": {
+                "type": "object",
+                "required": ["behavior_type", "mock_responses"],
+                "properties": {
+                  "behavior_type": {
+                    "type": "string",
+                    "enum": ["redirect_following", "header_handling", "authentication", "content_negotiation", "connection_management", "error_handling"]
+                  },
+                  "mock_responses": {
+                    "type": "array",
+                    "description": "Sequence of mock server responses",
+                    "items": {
+                      "type": "object",
+                      "required": ["status_code"],
+                      "properties": {
+                        "status_code": { "type": "integer" },
+                        "headers": {
+                          "type": "object",
+                          "additionalProperties": { "type": "string" }
+                        },
+                        "body": { "type": "string" },
+                        "delay_ms": { "type": "integer" }
+                      }
+                    }
+                  },
+                  "expected_client_requests": {
+                    "type": "array",
+                    "description": "Expected client request sequence",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "method": { "type": "string" },
+                        "uri": { "type": "string" },
+                        "required_headers": {
+                          "type": "object",
+                          "additionalProperties": { "type": "string" }
+                        },
+                        "forbidden_headers": {
+                          "type": "array",
+                          "items": { "type": "string" }
+                        }
+                      }
+                    }
+                  },
+                  "validation_criteria": {
+                    "type": "object",
+                    "properties": {
+                      "max_redirects": { "type": "integer" },
+                      "follows_redirects": { "type": "boolean" },
+                      "reuses_connections": { "type": "boolean" },
+                      "handles_auth_challenge": { "type": "boolean" },
+                      "respects_cache_headers": { "type": "boolean" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "http_redirect" } } },
+          "then": {
+            "properties": {
+              "scenario": {
+                "type": "object",
+                "required": ["redirect_chain"],
+                "properties": {
+                  "redirect_chain": {
+                    "type": "array",
+                    "description": "Chain of redirects to test",
+                    "items": {
+                      "type": "object",
+                      "required": ["status_code", "location"],
+                      "properties": {
+                        "status_code": {
+                          "type": "integer",
+                          "enum": [301, 302, 303, 307, 308]
+                        },
+                        "location": { "type": "string" },
+                        "headers": {
+                          "type": "object",
+                          "additionalProperties": { "type": "string" }
+                        }
+                      }
+                    }
+                  },
+                  "expected_behavior": {
+                    "type": "object",
+                    "properties": {
+                      "follows_redirects": { "type": "boolean" },
+                      "max_hops": { "type": "integer" },
+                      "preserves_method": { "type": "boolean" },
+                      "preserves_body": { "type": "boolean" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "http_authentication" } } },
+          "then": {
+            "properties": {
+              "scenario": {
+                "type": "object",
+                "required": ["auth_scheme"],
+                "properties": {
+                  "auth_scheme": {
+                    "type": "string",
+                    "enum": ["basic", "digest", "bearer", "custom"]
+                  },
+                  "challenge_response": {
+                    "type": "object",
+                    "required": ["status_code", "www_authenticate"],
+                    "properties": {
+                      "status_code": { "type": "integer" },
+                      "www_authenticate": { "type": "string" },
+                      "realm": { "type": "string" }
+                    }
+                  },
+                  "credentials": {
+                    "type": "object",
+                    "properties": {
+                      "username": { "type": "string" },
+                      "password": { "type": "string" },
+                      "token": { "type": "string" }
+                    }
+                  },
+                  "expected_auth_header": {
+                    "type": "string",
+                    "description": "Expected Authorization header value"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "references": {
+      "type": "array",
+      "description": "External references and cross-references",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": { "type": "string", "enum": ["rfc", "section", "external"] },
+          "target": { "type": "string" },
+          "description": { "type": "string" }
+        }
+      }
+    },
+    "tags": {
+      "type": "array",
+      "description": "Tags for test categorization",
+      "items": { "type": "string" },
+      "examples": [["methods", "HEAD"], ["headers", "content-length"], ["status-codes", "404"]]
+    },
+    "enabled": {
+      "type": "boolean",
+      "description": "Whether this test is enabled",
+      "default": true
+    }
+  }
+}
